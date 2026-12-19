@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         영상 버튼 · Just Player Pro
 // @namespace    local.videobutton
-// @version      1.1.0
+// @version      1.2.0
 // @description  웹페이지의 영상마다 Just Player Pro 열기 버튼을 표시합니다.
 // @match        https://*/*
 // @match        http://*/*
@@ -15,7 +15,7 @@ const key=Symbol.for('local.videoButton.all.1');
 if(window[key])return;
 window[key]=true;
 const buttons=new Map();
-function direct(v){
+function direct(v,plain=false){
  if(v.mediaKeys||v.srcObject)return '';
  const s=v.currentSrc||v.src;
  if(!s)return '';
@@ -24,7 +24,9 @@ function direct(v){
   if(!/^https?:$/.test(u.protocol)||u.username||u.password)return '';
   u.hash='';
   const scheme=u.protocol.slice(0,-1);
-  return 'intent://'+u.href.slice(u.protocol.length+2)+'#Intent;scheme='+scheme+';action=android.intent.action.VIEW;type=video/*;package=app.justplayerpro.android;end';
+  const ext=u.pathname.split('.').pop().toLowerCase();
+  const mime=new Map([['mp4','video/mp4'],['webm','video/webm'],['m4v','video/mp4'],['m3u8','application/vnd.apple.mpegurl'],['mpd','application/dash+xml']]).get(ext)||'video/*';
+  return 'intent://'+u.href.slice(u.protocol.length+2)+'#Intent;scheme='+scheme+';action=android.intent.action.VIEW;'+(plain?'':'type='+mime+';')+'package=app.justplayerpro.android;end';
  }catch{return '';}
 }
 function make(v){
@@ -33,19 +35,29 @@ function make(v){
  const root=box.attachShadow({mode:'closed'});
  const a=document.createElement('a');
  a.style.cssText='display:block;background:#74f6d5;color:#062636;font:bold 14px/42px sans-serif;box-shadow:0 2px 12px #0007;border-radius:24px;padding:0 12px;text-decoration:none;white-space:nowrap;touch-action:manipulation;cursor:pointer';
- a.textContent='▶ Just Player';
+ a.textContent='▶ Just';
  a.rel='noreferrer noopener';
- a.href='#';
- a.addEventListener('click',e=>{
+ const alt=a.cloneNode(false);
+ alt.textContent='B';
+ alt.title='형식 없이 열기';
+ alt.style.background='#ffe599';
+ a.textContent='▶ Just';
+ const entry={box,url:''};
+ root.append(a,alt);
+ box.style.setProperty('display','flex','important');
+ for(const link of [a,alt]){
+ link.href='#';
+ link.addEventListener('click',e=>{
   e.stopPropagation();
   const url=direct(v);
   if(!e.isTrusted||!url||!v.isConnected||url!==entry.url){e.preventDefault();schedule();return;}
-  a.href=url;
-  setTimeout(()=>{a.href='#';},0);
+  e.preventDefault();
+  const target=direct(v,link===alt);
+  if(!target)return;
+  location.href=target;
   if(!v.paused)v.pause();
  });
- const entry={box,url:''};
- root.append(a);
+ }
  return entry;
 }
 let pending=false, timer=0;
