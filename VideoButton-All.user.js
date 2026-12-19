@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         영상 버튼 · Just Player Pro
 // @namespace    local.videobutton
-// @version      1.2.0
+// @version      1.3.0
 // @description  웹페이지의 영상마다 Just Player Pro 열기 버튼을 표시합니다.
 // @match        https://*/*
 // @match        http://*/*
@@ -15,7 +15,7 @@ const key=Symbol.for('local.videoButton.all.1');
 if(window[key])return;
 window[key]=true;
 const buttons=new Map();
-function direct(v,plain=false){
+function direct(v,shareOrigin=false){
  if(v.mediaKeys||v.srcObject)return '';
  const s=v.currentSrc||v.src;
  if(!s)return '';
@@ -26,7 +26,18 @@ function direct(v,plain=false){
   const scheme=u.protocol.slice(0,-1);
   const ext=u.pathname.split('.').pop().toLowerCase();
   const mime=new Map([['mp4','video/mp4'],['webm','video/webm'],['m4v','video/mp4'],['m3u8','application/vnd.apple.mpegurl'],['mpd','application/dash+xml']]).get(ext)||'video/*';
-  return 'intent://'+u.href.slice(u.protocol.length+2)+'#Intent;scheme='+scheme+';action=android.intent.action.VIEW;'+(plain?'':'type='+mime+';')+'package=app.justplayerpro.android;end';
+  let extra='';
+  if(shareOrigin){
+   const meta=document.querySelector('meta[name="referrer" i]');
+   const policy=(v.getAttribute('referrerpolicy')||document.referrerPolicy||meta?.content||'').trim().toLowerCase();
+   if(location.protocol!=='https:'||u.protocol!=='https:'||window.origin==='null'||policy==='no-referrer'||policy==='never'||(policy==='same-origin'&&u.origin!==location.origin)){
+    alert('출처를 공유할 수 없습니다. 기본 Just 버튼을 사용하세요.');return '';
+   }
+   const source=location.origin+'/';
+   if(!confirm('Just Player Pro에 이 페이지의 출처를 전달할까요?\n'+source+' → '+u.origin+'\n플레이어의 후속 요청에도 출처가 포함될 수 있습니다.'))return '';
+   extra='S.headers='+encodeURIComponent('Referer: '+source)+';';
+  }
+  return 'intent://'+u.href.slice(u.protocol.length+2)+'#Intent;scheme='+scheme+';action=android.intent.action.VIEW;'+'type='+mime+';'+extra+'package=app.justplayerpro.android;end';
  }catch{return '';}
 }
 function make(v){
@@ -38,8 +49,8 @@ function make(v){
  a.textContent='▶ Just';
  a.rel='noreferrer noopener';
  const alt=a.cloneNode(false);
- alt.textContent='B';
- alt.title='형식 없이 열기';
+ alt.textContent='출처';
+ alt.title='실제 페이지 출처를 함께 전달';
  alt.style.background='#ffe599';
  a.textContent='▶ Just';
  const entry={box,url:''};
@@ -75,7 +86,7 @@ function refresh(){
   if(full&&!full.contains(v))continue;
   const r=v.getBoundingClientRect();
   const right=Math.min(innerWidth,r.right),top=Math.max(0,r.top);
-  if(right-Math.max(0,r.left)<138||Math.min(innerHeight,r.bottom)-top<66)continue;
+  if(right-Math.max(0,r.left)<153||Math.min(innerHeight,r.bottom)-top<66)continue;
   const css=getComputedStyle(v);
   if(css.visibility!=='visible'||css.opacity==='0')continue;
   const url=direct(v);
